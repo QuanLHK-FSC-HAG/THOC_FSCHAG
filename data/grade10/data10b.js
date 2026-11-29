@@ -1,25 +1,10 @@
 /* ============================================================
-   Module Lớp 10 — chunk 2/2 (Bài 4.14, 4.15 + tổng kết)
-   Nạp sau data10a.js; gộp phần HTML còn lại vào lessonsHtml
-   của Lớp 10 bằng Object.assign, trước khi app.js chạy.
+   Module Lớp 10 — chunk 2/2 (gộp bằng Object.assign)
+   Nạp sau chunk đầu của lớp; nối phần HTML còn lại vào
+   lessonsHtml của lớp, trước khi app.js chạy.
    ============================================================ */
 window.THOC_DATA["10"] = Object.assign(window.THOC_DATA["10"], {
-  lessonsHtml: window.THOC_DATA["10"].lessonsHtml + `<section class="step-sec" id="sec-g10-bai414">
-          <span class="kicker">Tin học 10 · Chủ đề 4</span>
-          <h2>Bài 4.14: Làm việc với đối tượng đường và văn bản</h2>
-          <p>Bài học tìm hiểu đối tượng dạng đường trong Inkscape: làm quen với đối tượng đường, sử dụng công cụ tinh chỉnh đường dựa vào điểm neo và điểm chỉ hướng, cùng đối tượng văn bản và cách tùy chỉnh văn bản.</p>
-          <p>Bài học gồm 3 hoạt động được chấm điểm, tổng tối đa <b>8 điểm</b>. Mỗi hoạt động chỉ nộp được <b>một lần duy nhất</b>: sau khi nhấn <b>Nộp bài</b>, kết quả được khóa — em vẫn xem được đáp án mẫu và giải thích, nhưng điểm không thay đổi.</p>
-          <nav class="stepper" aria-label="Các phần của Bài 4.14 Lớp 10">
-            <a class="step-link" href="#sec-g10-b414-muc-1"><span class="n">1</span>Làm quen với đối tượng dạng đường</a>
-            <a class="step-link" href="#sec-g10-b414-muc-2"><span class="n">2</span>Sử dụng công cụ tinh chỉnh đường</a>
-            <a class="step-link" href="#sec-g10-b414-muc-3"><span class="n">3</span>Đối tượng văn bản</a>
-            <a class="step-link" href="#sec-g10-b414-thuc-hanh"><span class="n">4</span>Thực hành &amp; Vận dụng</a>
-            <a class="step-link" href="#sec-g10-tong-ket"><span class="n">5</span>Tổng kết Lớp 10</a>
-          </nav>
-        </section>
-
-        <!-- ========== BÀI 4.14 LỚP 10 — 1. LÀM QUEN VỚI ĐỐI TƯỢNG DẠNG ĐƯỜNG ========== -->
-        <section class="step-sec" id="sec-g10-b414-muc-1">
+  lessonsHtml: window.THOC_DATA["10"].lessonsHtml + `<section class="step-sec" id="sec-g10-b414-muc-1">
           <span class="kicker">Hoạt động hình thành kiến thức</span>
           <h2>1. Làm quen với đối tượng dạng đường</h2>
           <div class="task-box">
