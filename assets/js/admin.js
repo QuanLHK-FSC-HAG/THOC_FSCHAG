@@ -1,3 +1,4 @@
+
 /* ============================================================
    THOC_FSCHAG — Quản lý (admin)
    Nút "Quản lý" ở chân trang → đăng nhập (tên đăng nhập +
@@ -20,6 +21,15 @@
    với app.js đều qua window.THOC_ADMIN và được app.js kiểm tra
    sự tồn tại trước khi dùng, nên nếu file này chưa nạp thì
    trang vẫn chạy bình thường như trước.
+
+   BẢN NHÚNG TRONG KHÔNG GIAN (index.html một file): logic giữ
+   nguyên bản assets/js/admin.js của repo THOC_FSCHAG, chỉ khác
+   2 chỗ bắt buộc theo môi trường trang: (1) nút lớp ở sidebar
+   macOS (.app-pill) cũng được cập nhật nhãn số bài / "Chỉ ôn
+   tập · N câu" như nút lớp ở màn hình đầu; (2) "Tắt tất cả"
+   xác nhận bằng bấm-lần-2 ngay trên nút thay cho hộp thoại xác nhận của trình duyệt
+   (hộp thoại xác nhận của trình duyệt không hoạt động
+   trong iframe của không gian).
    ============================================================ */
 (function () {
   "use strict";
@@ -332,6 +342,7 @@
       var n = visibleCount(g);
       var hero = document.querySelector('.grade-btn[data-grade="' + g + '"] small');
       var side = document.querySelector('.side-grade-btn[data-sgrade="' + g + '"] small');
+      var pill = document.querySelector('.app-pill[data-ag="' + g + '"] small');
       /* Lớp chỉ ôn tập (không có khung bài giảng nào): nút lớp ghi rõ
          "Chỉ ôn tập · N câu" thay cho "0 bài giảng" / "0 bài", để học
          sinh biết bấm vào là mở thẳng phần ôn tập. */
@@ -339,10 +350,14 @@
         var label = "Chỉ ôn tập · " + reviewBankTotal(g) + " câu";
         if (hero) hero.textContent = label;
         if (side) side.textContent = label;
+        if (pill) pill.textContent = label;
         return;
       }
       if (hero) hero.textContent = n + " bài giảng";
       if (side) side.textContent = n + " bài";
+      /* Lớp chưa có bài nào (9, 12 trên trang này) giữ nguyên nhãn
+         sẵn có của nút lớp ("Sắp có"), không ghi đè thành "0 bài". */
+      if (pill && totalCount(g) > 0) pill.textContent = n + " bài giảng";
     });
   }
   /* Lớp chỉ ôn tập = không có bài nào có khung bài học (chỉ có bài
@@ -498,6 +513,12 @@
 
   /* ---------------- Bảng quản lý ---------------- */
   var panelOverlay, panelList, panelSummary;
+  var allOffBtn = null, allOffArmed = false, allOffTimer = null;
+  function resetAllOff(){
+    allOffArmed = false;
+    if (allOffTimer){ clearTimeout(allOffTimer); allOffTimer = null; }
+    if (allOffBtn) allOffBtn.textContent = "Tắt tất cả";
+  }
   function buildPanelModal(){
     panelOverlay = el("div", "adm-overlay");
     panelOverlay.id = "admPanelOverlay";
@@ -543,8 +564,17 @@
     });
     var allOff = el("button", "btn ghost", "Tắt tất cả");
     allOff.type = "button";
+    allOffBtn = allOff;
     allOff.addEventListener("click", function(){
-      if (!window.confirm("Tắt tất cả " + LESSONS_LIST.length + " bài? Học sinh sẽ không thấy bài học nào cho đến khi thầy bật lại.")) return;
+      /* Xác nhận ngay trên nút (bấm lần 2 trong 5 giây mới tắt):
+         Hộp thoại xác nhận của trình duyệt không hoạt động trong iframe của không gian. */
+      if (!allOffArmed){
+        allOffArmed = true;
+        allOff.textContent = "Chắc chắn tắt tất cả " + LESSONS_LIST.length + " bài? Bấm lần nữa để tắt";
+        allOffTimer = setTimeout(resetAllOff, 5000);
+        return;
+      }
+      resetAllOff();
       LESSONS_LIST.forEach(function (L){
         var arr = hiddenState[L.grade] || (hiddenState[L.grade] = []);
         if (arr.indexOf(L.key) < 0) arr.push(L.key);
@@ -575,6 +605,7 @@
     document.body.appendChild(panelOverlay);
   }
   function renderPanelList(){
+    resetAllOff();
     panelList.innerHTML = "";
     var onCount = 0;
     GRADES.forEach(function (g){
@@ -614,6 +645,7 @@
   }
   function openPanel(){
     if (!isAuthed()){ openLogin(); return; }
+    updateBadge();
     renderPanelList();
     panelOverlay.classList.add("open");
     document.body.style.overflow = "hidden";
@@ -647,3 +679,4 @@
   applyVisibility();
   refreshReviewNote();
 })();
+    

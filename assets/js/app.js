@@ -8,7 +8,7 @@
 (function () {
   "use strict";
   window.THOC_DATA = window.THOC_DATA || {};
-  ["6", "7", "8", "9", "10", "11", "12"].forEach(function (g) {
+  ["6", "7", "8", "10", "11"].forEach(function (g) {
     var panel = document.getElementById("panel-" + g);
     if (panel && window.THOC_DATA[g])
       panel.innerHTML = window.THOC_DATA[g].lessonsHtml;
@@ -33,10 +33,8 @@
         if (g === "6") return "Tin học 6 · Sách Kết nối tri thức với cuộc sống — bài giảng, hoạt động tương tác và bảng tổng kết điểm của Lớp 6.";
         if (g === "7") return "Tin học 7 · Sách Kết nối tri thức với cuộc sống — bài giảng, hoạt động tương tác và bảng tổng kết điểm của Lớp 7.";
         if (g === "8") return "Tin học 8 · Sách Kết nối tri thức với cuộc sống — bài giảng, hoạt động tương tác và bảng tổng kết điểm của Lớp 8.";
-        if (g === "9") return "Tin học 9 · Sách Kết nối tri thức với cuộc sống — lớp này chỉ có phần ôn tập cuối học kì 1 (12 bài, 499 câu), không có bài giảng trên web.";
         if (g === "10") return "Tin học 10 · Sách Kết nối tri thức với cuộc sống — bài giảng, hoạt động tương tác và bảng tổng kết điểm của Lớp 10.";
         if (g === "11") return "Tin học 11 · Sách Kết nối tri thức với cuộc sống — bài giảng, hoạt động tương tác và bảng tổng kết điểm của Lớp 11.";
-        if (g === "12") return "Tin học 12 · Sách Kết nối tri thức với cuộc sống — lớp này chỉ có phần ôn tập (14 bài, 569 câu, nhánh Tin học ứng dụng), không có bài giảng trên web.";
         return "Bài giảng của Lớp " + g + " sẽ được đưa vào theo thứ tự bài khi giáo viên hoàn thành.";
       }
       qsa(".grade-btn").forEach(function(btn){
@@ -119,6 +117,13 @@
       ORDER11.forEach(function(id){ state11[id] = { done: false, score: 0 }; });
       function isG11(id){ return Object.prototype.hasOwnProperty.call(MAXES11, id); }
       function maxOf(id){ return isG7(id) ? MAXES7[id] : (isG8(id) ? MAXES8[id] : (isG10(id) ? MAXES10[id] : (isG11(id) ? MAXES11[id] : MAXES[id]))); }
+
+      function totalScore(){
+        return ORDER.reduce(function(s, id){ return s + state[id].score; }, 0);
+      }
+      function doneCount(){
+        return ORDER.filter(function(id){ return state[id].done; }).length;
+      }
 
       /* ===== TỔNG KẾT THEO BÀI ĐANG BẬT (QUẢN LÝ) =====
          Khi admin tắt một bài, Tổng kết của lớp phải loại các hoạt
@@ -984,7 +989,7 @@
 
       /* Hoạt động từng lớp — dữ liệu nằm trong data/gradeX/data.js
          (THOC_DATA[g].activities), giữ nguyên thứ tự gọi như bản gốc. */
-      ["6", "7", "8", "9", "10", "11", "12"].forEach(function (g) {
+      ["6", "7", "8", "10", "11"].forEach(function (g) {
         var acts = (window.THOC_DATA[g] && window.THOC_DATA[g].activities) || [];
         acts.forEach(function (a) {
           var fn = { buildQuiz: buildQuiz, buildSingle: buildSingle,
@@ -993,7 +998,7 @@
           if (fn) fn.apply(null, [a.id].concat(a.args));
         });
       });var REVIEW_BANK = {};
-      ["6", "7", "8", "9", "10", "11", "12"].forEach(function (g) {
+      ["6", "7", "8", "10", "11"].forEach(function (g) {
         if (window.THOC_DATA[g] && window.THOC_DATA[g].reviewBank)
           REVIEW_BANK[g] = window.THOC_DATA[g].reviewBank;
       });
@@ -1006,15 +1011,12 @@
       var rvActions = $("rvActions");
       var rvSubmitBtn = $("rvSubmit");
       var rvRetryBtn = $("rvRetry");
-      var rvStartBtn = $("rvStart");
-      var rvLessonsBox = $("rvLessons");
-      var rvLessonsAllBtn = $("rvLessonsAll");
-      var rvLessonsNoneBtn = $("rvLessonsNone");
       var rvForm1 = $("rvForm1");
       var rvForm2 = $("rvForm2");
-      var rvCountTotal = $("rvCountTotal");
-      var rvCountMax = $("rvCountMax");
-      var rvCountAllBtn = $("rvCountAll");
+      var rvLessonsBox = $("rvLessons");
+      var rvSelNote = $("rvSelNote");
+      var rvStartBtn = $("rvStart");
+      var rvLessonState = [];
       var rvItems = [];
       var rvDone = false;
       var rvAutoScore = 0, rvAutoMax = 0, rvD1Ok = 0, rvD1N = 0, rvD2Ok = 0, rvD2N = 0, rvD3N = 0, rvSubmitted = false;
@@ -1053,7 +1055,9 @@
         return arr;
       }
 
-      /* Phân loại ngân hàng của một lớp thành đúng 3 dạng của đề ôn tập:
+      /* Phân loại ngân hàng của một lớp THEO TỪNG BÀI cho bộ chọn bài–câu:
+         mỗi câu thuộc về bài ghi ở đầu trường src của hoạt động gốc
+         ("Bài {số} · …"). Bộ chọn chỉ gồm 2 dạng:
          - Dạng 1: câu trắc nghiệm một lựa chọn (t === "single") lấy từ các
            hoạt động trắc nghiệm trong bài, hiện đầy đủ câu hỏi và các phương án.
            Mọi câu Dạng 1 đều có đúng 4 phương án A/B/C/D: câu vốn thiếu phương
@@ -1069,294 +1073,179 @@
            động gốc, hoặc câu dẫn chung vốn có trong ý đầu tiên của hoạt động).
            Ý Đúng/Sai lẻ (hoạt động có ít hơn 4 ý, hoặc phần dư sau khi gom)
            không tạo thành câu Dạng 2 để mỗi câu Dạng 2 luôn đủ 4 ý.
-         - Dạng 3: câu hỏi mở / thảo luận (t === "text") chuyển thành câu tự
-           luận: học sinh viết bài làm, nộp xong tự đối chiếu đáp án gợi ý.
-         Câu chọn nhiều đáp án (t === "multi") không thuộc dạng nào trong ba
-         dạng trên nên không đưa vào bộ ôn tập. */
-      function rvPools(g){
+         Dạng 3 tự luận (t === "text") không nằm trong bộ chọn này — học sinh
+         luyện tự luận ngay trong từng bài giảng. Câu chọn nhiều đáp án
+         (t === "multi") cũng không đưa vào bộ ôn tập. */
+      function rvLessonNum(g, q){
         var bank = REVIEW_BANK[g];
-        var d1 = [], d3 = [], tfByAct = {}, tfOrder = [];
+        var act = bank && bank.acts[q.a];
+        if (!act) return null;
+        var m = act.src.match(/^Bài\s+([\d.]+)\s*·/);
+        return m ? m[1] : null;
+      }
+
+      /* Tên bài lấy từ chính tiêu đề section của bài đó trong trang
+         ("Bài {số}: {tên bài}") — không ghi thêm dữ liệu ngoài trang. */
+      function rvLessonTitle(g, num){
+        var panel = $("panel-" + g);
+        if (!panel) return "";
+        var heads = qsa("h2, h3", panel);
+        for (var i = 0; i < heads.length; i++){
+          var m = heads[i].textContent.match(/^\s*Bài\s+([\d.]+)\s*:\s*(.+?)\s*$/);
+          if (m && m[1] === num) return m[2];
+        }
+        return "";
+      }
+
+      function rvLessonPools(g){
+        var bank = REVIEW_BANK[g];
+        var order = [], byNum = {};
+        function slot(num){
+          if (!byNum[num]){
+            byNum[num] = { num: num, d1: [], d2: [], tfByAct: {}, tfOrder: [] };
+            order.push(byNum[num]);
+          }
+          return byNum[num];
+        }
         bank.qs.forEach(function(q){
           /* Quản lý (admin): bỏ câu hỏi của bài đang tắt khỏi bộ ôn tập. */
           if (window.THOC_ADMIN && window.THOC_ADMIN.isReviewHidden && window.THOC_ADMIN.isReviewHidden(g, q)) return;
-          if (q.t === "single" && q.o && q.o.length === 4) d1.push(q);
-          else if (q.t === "text") d3.push(q);
+          var num = rvLessonNum(g, q);
+          if (num === null) return;
+          if (q.t === "single" && q.o && q.o.length === 4) slot(num).d1.push(q);
           else if (q.t === "tf"){
-            if (!tfByAct[q.a]){ tfByAct[q.a] = []; tfOrder.push(q.a); }
-            tfByAct[q.a].push(q);
+            var s = slot(num);
+            if (!s.tfByAct[q.a]){ s.tfByAct[q.a] = []; s.tfOrder.push(q.a); }
+            s.tfByAct[q.a].push(q);
           }
         });
-        var d2 = [];
-        tfOrder.forEach(function(a){
-          var items = tfByAct[a].slice();
-          for (var i = 0; i + 4 <= items.length; i += 4){
-            d2.push({ a: a, items: items.slice(i, i + 4) });
-          }
-        });
-        return { d1: d1, d2: d2, d3: d3 };
-      }
-
-      /* Bài của một câu hỏi: đọc "Bài X" từ act.src ("Bài 1 · ..." /
-         "Bài 1.1 · ..." / "Bài 9a · ..."). Số bài giữ cả hậu tố chữ
-         (9a, 9b, 10a, 10b) để không gộp hai bài khác nhau thành một.
-         Câu nào không đọc được số bài thì không thuộc bài nào — bộ lọc
-         sẽ loại nó ra. */
-      function rvLessonNum(g, q){
-        var bank = REVIEW_BANK[g];
-        if (!bank || !bank.acts) return null;
-        var act = bank.acts[q.a];
-        if (!act || !act.src) return null;
-        var m = String(act.src).match(/^Bài\s+([\d.]+[a-z]?)/);
-        return m ? m[1] : null;
-      }
-      /* Danh sách bài của lớp, xếp theo số bài (1, 2, ... 12; 1.1, 1.2,
-         2.8 ...; 9a, 9b, 10a, 10b — hậu tố chữ xếp sau số, a trước b).
-         Tên bài lấy từ hoạt động md của bài đó
-         ("Bài X · Tên bài · Dạng ..."). */
-      function rvLessonList(g){
-        var bank = REVIEW_BANK[g];
-        if (!bank || !bank.acts) return [];
-        var names = {}, nums = {};
-        Object.keys(bank.acts).forEach(function(k){
-          var act = bank.acts[k];
-          if (!act || !act.src) return;
-          var m = String(act.src).match(/^Bài\s+([\d.]+[a-z]?)\s*·\s*([^·]+)/);
-          if (!m) return;
-          nums[m[1]] = true;
-          if (k.indexOf("md") === 0 && !names[m[1]]) names[m[1]] = m[2].trim();
-        });
-        return Object.keys(nums).sort(function(a, b){
-          var pa = a.split("."), pb = b.split(".");
-          for (var i = 0; i < Math.max(pa.length, pb.length); i++){
-            var sa = pa[i] || "", sb = pb[i] || "";
-            var d = (parseInt(sa, 10) || 0) - (parseInt(sb, 10) || 0);
-            if (d) return d;
-            var xa = (sa.match(/[a-z]+$/) || [""])[0], xb = (sb.match(/[a-z]+$/) || [""])[0];
-            if (xa !== xb) return xa < xb ? -1 : 1;
-          }
-          return 0;
-        }).map(function(num){
-          return { num: num, name: names[num] || ("Bài " + num) };
-        });
-      }
-      /* Bài "đang bật": còn ít nhất 1 câu hỏi không bị Quản lý tắt. */
-      function rvEnabledLessons(g){
-        var bank = REVIEW_BANK[g];
-        if (!bank) return [];
-        var admin = window.THOC_ADMIN;
-        return rvLessonList(g).filter(function(L){
-          return bank.qs.some(function(q){
-            if (rvLessonNum(g, q) !== L.num) return false;
-            return !(admin && admin.isReviewHidden && admin.isReviewHidden(g, q));
-          });
-        });
-      }
-      function rvSelectedLessons(){
-        var out = {};
-        qsa("#rvLessons input[type=\"checkbox\"]").forEach(function(cb){
-          if (cb.checked) out[cb.value] = true;
-        });
-        return out;
-      }
-      function rvSelectedForms(){
-        var f = [];
-        if (rvForm1.checked) f.push(1);
-        if (rvForm2.checked) f.push(2);
-        return f;
-      }
-      /* Ngân hàng sau khi lọc theo bài và dạng học sinh đã chọn — chỉ
-         Dạng 1 và Dạng 2 (Dạng 3 tự luận không nằm trong bộ ôn tập).
-         Gom Đúng/Sai theo hoạt động, 4 ý thành 1 câu, như rvPools. */
-      /* Bộ câu hỏi của RIÊNG một bài (theo dạng đang chọn, chỉ tính bài
-         đang bật): Dạng 1 = câu trắc nghiệm; Dạng 2 = cụm 4 ý Đúng/Sai. */
-      function rvLessonPools(g, num){
-        var bank = REVIEW_BANK[g];
-        var forms = rvSelectedForms();
-        var want1 = forms.indexOf(1) >= 0, want2 = forms.indexOf(2) >= 0;
-        var d1 = [], d2 = [], tfByAct = {}, tfOrder = [];
-        if (!bank) return { d1: d1, d2: d2 };
-        bank.qs.forEach(function(q){
-          if (rvLessonNum(g, q) !== num) return;
-          if (window.THOC_ADMIN && window.THOC_ADMIN.isReviewHidden && window.THOC_ADMIN.isReviewHidden(g, q)) return;
-          if (q.t === "single" && q.o && q.o.length === 4){ if (want1) d1.push(q); }
-          else if (q.t === "tf"){
-            if (!want2) return;
-            if (!tfByAct[q.a]){ tfByAct[q.a] = []; tfOrder.push(q.a); }
-            tfByAct[q.a].push(q);
-          }
-        });
-        tfOrder.forEach(function(a){
-          var items = tfByAct[a].slice();
-          for (var i = 0; i + 4 <= items.length; i += 4){
-            d2.push({ a: a, items: items.slice(i, i + 4) });
-          }
-        });
-        return { d1: d1, d2: d2 };
-      }
-      function rvFilteredPools(g){
-        var out = { d1: [], d2: [] };
-        rvEnabledLessons(g).forEach(function(L){
-          if (rvSelectedLessons()[L.num] !== true) return;
-          var p = rvLessonPools(g, L.num);
-          out.d1 = out.d1.concat(p.d1);
-          out.d2 = out.d2.concat(p.d2);
-        });
-        return out;
-      }
-      /* Ô nhập số câu của một bài, một dạng (nằm ngay trên dòng chọn bài
-         đó): form 1 = Dạng 1, form 2 = Dạng 2. */
-      function rvLessonInput(num, form){
-        var inputs = qsa(".rv-lesson-n", rvLessonsBox);
-        for (var i = 0; i < inputs.length; i++){
-          if (inputs[i].getAttribute("data-num") === String(num) && inputs[i].getAttribute("data-form") === String(form)) return inputs[i];
-        }
-        return null;
-      }
-      /* Số câu tối đa của một bài ở một dạng (theo dạng đang chọn). */
-      function rvLessonFormMax(g, num, form){
-        var p = rvLessonPools(g, num);
-        return form === 1 ? p.d1.length : p.d2.length;
-      }
-      /* Số câu học sinh muốn làm ở một bài, một dạng: đọc từ ô nhập
-         của bài đó, kẹp trong [0, max của dạng]. Bài không được tick
-         hoặc dạng không được chọn thì tính 0. */
-      function rvLessonWanted(g, num, form){
-        if (rvSelectedLessons()[num] !== true) return 0;
-        if (rvSelectedForms().indexOf(form) < 0) return 0;
-        var inp = rvLessonInput(num, form);
-        if (!inp) return rvLessonFormMax(g, num, form);
-        var v = parseInt(inp.value, 10);
-        if (isNaN(v) || v < 0) return 0;
-        return Math.min(v, rvLessonFormMax(g, num, form));
-      }
-      /* Số câu từng dạng của một bài (để hiện ngay trên từng dòng chọn bài):
-         Dạng 1 = số câu trắc nghiệm; Dạng 2 = số câu Đúng/Sai (gom 4 ý
-         theo hoạt động, như rvPools). Chỉ tính câu hỏi của bài đang bật. */
-      function rvLessonCounts(g, num){
-        var bank = REVIEW_BANK[g];
-        var c = { d1: 0, d2: 0 };
-        if (!bank) return c;
-        var tfByAct = {}, tfOrder = [];
-        bank.qs.forEach(function(q){
-          if (rvLessonNum(g, q) !== num) return;
-          if (window.THOC_ADMIN && window.THOC_ADMIN.isReviewHidden && window.THOC_ADMIN.isReviewHidden(g, q)) return;
-          if (q.t === "single" && q.o && q.o.length === 4) c.d1++;
-          else if (q.t === "tf"){
-            if (!tfByAct[q.a]){ tfByAct[q.a] = []; tfOrder.push(q.a); }
-            tfByAct[q.a].push(q);
-          }
-        });
-        tfOrder.forEach(function(a){
-          c.d2 += Math.floor(tfByAct[a].length / 4);
-        });
-        return c;
-      }
-      /* Dựng lại danh sách bài đang bật của lớp đang chọn (mặc định
-         tick hết), rồi cập nhật ghi chú + số câu tối đa. Quản lý bật/tắt
-         bài cũng đi qua đây (admin gọi refreshReviewNote → change). */
-      function rvBuildLessonPicker(){
-        var g = rvGradeSel.value;
-        var lessons = rvEnabledLessons(g);
-        rvLessonsBox.innerHTML = "";
-        if (!lessons.length){
-          rvLessonsBox.innerHTML = "<p class=\"rv-empty\">Lớp này hiện không có bài nào đang bật để ôn tập.</p>";
-        }
-        lessons.forEach(function(L){
-          var lab = document.createElement("label");
-          lab.className = "rv-check";
-          var cb = document.createElement("input");
-          cb.type = "checkbox"; cb.value = L.num; cb.checked = true;
-          cb.addEventListener("change", rvUpdateSelection);
-          var sp = document.createElement("span");
-          sp.textContent = "Bài " + L.num + " · " + L.name;
-          var cnt = rvLessonCounts(g, L.num);
-          /* Hai ô nhập số câu riêng từng dạng của bài này (mặc định =
-             hết bài, kẹp theo max từng dạng; bỏ trống thì tính 0 câu).
-             Không gom chung rồi chia tự động nữa: mỗi dạng lấy đúng
-             số câu học sinh đã nhập cho dạng đó. */
-          var forms = document.createElement("span");
-          forms.className = "rv-lesson-forms";
-          [1, 2].forEach(function(f){
-            var mx = f === 1 ? cnt.d1 : cnt.d2;
-            var grp = document.createElement("span");
-            grp.className = "rv-finput";
-            var lb = document.createElement("b");
-            lb.textContent = "D" + f;
-            var inp = document.createElement("input");
-            inp.type = "number"; inp.className = "rv-lesson-n";
-            inp.setAttribute("data-num", L.num);
-            inp.setAttribute("data-form", String(f));
-            inp.min = "0";
-            inp.max = String(mx);
-            inp.value = String(mx);
-            inp.inputMode = "numeric";
-            inp.setAttribute("aria-label", "Số câu Dạng " + f + " ở Bài " + L.num);
-            inp.addEventListener("input", rvUpdateSelection);
-            inp.addEventListener("change", function(){
-              var v = parseInt(inp.value, 10);
-              if (isNaN(v)) inp.value = "0";
-              rvUpdateSelection();
-            });
-            var mxEl = document.createElement("i");
-            mxEl.textContent = "/" + mx;
-            grp.appendChild(lb); grp.appendChild(inp); grp.appendChild(mxEl);
-            forms.appendChild(grp);
-          });
-          lab.appendChild(cb); lab.appendChild(sp); lab.appendChild(forms);
-          rvLessonsBox.appendChild(lab);
-        });
-        rvUpdateSelection();
-      }
-      /* Cập nhật ghi chú ngân hàng + tổng số câu tự tính mỗi khi học
-         sinh đổi bài, đổi dạng hay đổi số câu của từng bài. */
-      function rvUpdateSelection(){
-        var g = rvGradeSel.value;
-        var bank = REVIEW_BANK[g];
-        var pools = rvPools(g);
-        var fp = rvFilteredPools(g);
-        var maxTotal = fp.d1.length + fp.d2.length;
-        /* Cập nhật từng ô nhập số câu của bài: max theo từng dạng của
-           bài, kẹp giá trị vượt max, tắt ô khi bài không được tick
-           hoặc dạng đó không được chọn; tổng số câu = cộng số câu
-           từng dạng từng bài đã chọn. */
-        var sel = rvSelectedLessons();
-        var forms = rvSelectedForms();
-        var wantedD1 = 0, wantedD2 = 0, total = 0;
-        rvEnabledLessons(g).forEach(function(L){
-          var cnt = rvLessonCounts(g, L.num);
-          [1, 2].forEach(function(f){
-            var inp = rvLessonInput(L.num, f);
-            if (!inp) return;
-            var mx = f === 1 ? cnt.d1 : cnt.d2;
-            inp.max = String(mx);
-            inp.disabled = sel[L.num] !== true || forms.indexOf(f) < 0;
-            if (!inp.disabled){
-              var v = parseInt(inp.value, 10);
-              if (!isNaN(v) && v > mx) inp.value = String(mx);
+        order.forEach(function(s){
+          s.tfOrder.forEach(function(a){
+            var items = s.tfByAct[a];
+            for (var i = 0; i + 4 <= items.length; i += 4){
+              s.d2.push({ a: a, items: items.slice(i, i + 4) });
             }
           });
-          var n1 = rvLessonWanted(g, L.num, 1);
-          var n2 = rvLessonWanted(g, L.num, 2);
-          wantedD1 += n1; wantedD2 += n2; total += n1 + n2;
         });
-        var maxPts = wantedD1 * 0.25 + wantedD2;
-        var note = "";
-        if (bank){
-          note = "Ngân hàng Lớp " + g + " gồm " + pools.d1.length + " câu trắc nghiệm (Dạng 1) và " + pools.d2.length + " câu Đúng/Sai (Dạng 2). ";
-        }
-        var nLessons = Object.keys(sel).length;
-        var nForms = rvSelectedForms().length;
-        if (!nLessons || !nForms){
-          note += "Em hãy chọn ít nhất 1 bài và 1 dạng câu hỏi để bắt đầu ôn tập.";
+        order.sort(function(x, y){
+          var px = x.num.split("."), py = y.num.split(".");
+          for (var i = 0; i < Math.max(px.length, py.length); i++){
+            var d = (parseFloat(px[i] || 0) - parseFloat(py[i] || 0));
+            if (d) return d;
+          }
+          return 0;
+        });
+        return order;
+      }
+
+      function rvBankNoteText(){
+        var g = rvGradeSel.value;
+        var bank = REVIEW_BANK[g];
+        if (!bank){ rvBankNote.textContent = ""; return; }
+        var n = 0, m = 0;
+        rvLessonPools(g).forEach(function(s){ n += s.d1.length; m += s.d2.length; });
+        rvBankNote.textContent = "Ngân hàng Lớp " + g + " gồm " + n + " câu trắc nghiệm (Dạng 1) và " + m + " câu Đúng/Sai (Dạng 2).";
+      }
+
+      /* ---------- Bộ chọn bài–câu: mỗi bài đang bật một dòng ---------- */
+      function rvClampInput(inp){
+        var max = Number(inp.max) || 0;
+        if (inp.value === "") return;
+        var v = Math.floor(Number(inp.value));
+        if (isNaN(v) || v < 0) v = 0;
+        if (v > max) v = max;
+        inp.value = String(v);
+      }
+      function rvInputVal(inp){
+        if (inp.value === "") return 0;
+        var v = Math.floor(Number(inp.value));
+        if (isNaN(v) || v < 0) return 0;
+        var max = Number(inp.max) || 0;
+        return Math.min(v, max);
+      }
+      function rvSelection(){
+        var use1 = rvForm1.checked, use2 = rvForm2.checked;
+        var k = 0, a = 0, b = 0;
+        rvLessonState.forEach(function(st){
+          var on = st.toggle.checked;
+          st.in1.disabled = !on || !use1;
+          st.in2.disabled = !on || !use2;
+          st.row.classList.toggle("off", !on);
+          if (on){
+            k++;
+            if (use1) a += rvInputVal(st.in1);
+            if (use2) b += rvInputVal(st.in2);
+          }
+        });
+        return { lessons: k, d1: a, d2: b, total: a + b, use1: use1, use2: use2 };
+      }
+      function rvSyncPicker(){
+        var sel = rvSelection();
+        if (!sel.lessons || (!sel.use1 && !sel.use2)){
+          rvSelNote.textContent = "Em hãy chọn ít nhất 1 bài và 1 dạng câu hỏi để bắt đầu ôn tập.";
         } else {
-          note += "Đã chọn " + nLessons + " bài · Dạng 1: " + wantedD1 + " câu · Dạng 2: " + wantedD2 + " câu — làm hết bộ đã chọn em đạt tối đa " + fmt(maxPts) + " điểm.";
+          var pts = sel.d1 * 0.25 + sel.d2;
+          rvSelNote.innerHTML = "Đã chọn <b>" + sel.lessons + " bài</b> · Dạng 1: <b>" + sel.d1 + " câu</b> · Dạng 2: <b>" + sel.d2 + " câu</b> — làm hết bộ đã chọn em đạt tối đa <b>" + fmt(pts) + " điểm</b>. Tổng số câu đã chọn: <b>" + sel.total + " câu</b> · Tối đa " + sel.total + " câu trong bộ đã chọn.";
         }
-        rvBankNote.textContent = note;
-        rvCountTotal.textContent = String(total);
-        rvCountMax.textContent = maxTotal > 0
-          ? "Tối đa " + maxTotal + " câu trong bộ đã chọn."
-          : "Chưa có câu hỏi nào trong bộ đã chọn.";
-        rvStartBtn.disabled = total === 0;
+        rvStartBtn.disabled = sel.total === 0;
+      }
+      function rvNumField(tag, max){
+        var wrap = document.createElement("label");
+        wrap.className = "rv-num";
+        var t = document.createElement("span"); t.textContent = tag;
+        var inp = document.createElement("input");
+        inp.type = "number";
+        inp.min = "0";
+        inp.max = String(max);
+        inp.value = String(max);
+        inp.setAttribute("inputmode", "numeric");
+        inp.setAttribute("aria-label", "Số câu " + tag);
+        var suf = document.createElement("span"); suf.textContent = "/" + max;
+        wrap.appendChild(t); wrap.appendChild(inp); wrap.appendChild(suf);
+        return { wrap: wrap, inp: inp };
+      }
+      function rvBuildPicker(){
+        var g = rvGradeSel.value;
+        rvLessonsBox.innerHTML = "";
+        rvLessonState = [];
+        var lessons = rvLessonPools(g).filter(function(s){ return s.d1.length + s.d2.length > 0; });
+        if (!lessons.length){
+          var p = document.createElement("p");
+          p.className = "rv-empty";
+          p.textContent = "Lớp này hiện không có bài nào đang bật để ôn tập.";
+          rvLessonsBox.appendChild(p);
+        }
+        lessons.forEach(function(s){
+          var title = rvLessonTitle(g, s.num);
+          var row = document.createElement("div");
+          row.className = "rv-lesson";
+          var lab = document.createElement("label");
+          lab.className = "rv-lesson-check";
+          var cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = true;
+          var name = document.createElement("span");
+          name.textContent = "Bài " + s.num + (title ? " · " + title : "");
+          lab.appendChild(cb); lab.appendChild(name);
+          var counts = document.createElement("span");
+          counts.className = "rv-lesson-counts";
+          counts.textContent = "Dạng 1: " + s.d1.length + " câu · Dạng 2: " + s.d2.length + " câu";
+          var nums = document.createElement("span");
+          nums.className = "rv-lesson-nums";
+          var f1 = rvNumField("D1", s.d1.length);
+          var f2 = rvNumField("D2", s.d2.length);
+          nums.appendChild(f1.wrap); nums.appendChild(f2.wrap);
+          row.appendChild(lab); row.appendChild(counts); row.appendChild(nums);
+          rvLessonsBox.appendChild(row);
+          var st = { num: s.num, d1: s.d1, d2: s.d2, row: row, toggle: cb, in1: f1.inp, in2: f2.inp };
+          rvLessonState.push(st);
+          cb.addEventListener("change", rvSyncPicker);
+          [f1.inp, f2.inp].forEach(function(inp){
+            inp.addEventListener("input", rvSyncPicker);
+            inp.addEventListener("change", function(){ rvClampInput(inp); rvSyncPicker(); });
+          });
+        });
+        rvSyncPicker();
       }
 
       function rvClearQuiz(){
@@ -1373,29 +1262,26 @@
         rvSubmitBtn.style.display = "";
       }
       rvGradeSel.addEventListener("change", function(){
-        rvBuildLessonPicker();
+        rvBuildPicker();
+        rvBankNoteText();
         rvClearQuiz();
       });
-      rvLessonsAllBtn.addEventListener("click", function(){
-        qsa("#rvLessons input[type=\"checkbox\"]").forEach(function(cb){ cb.checked = true; });
-        rvUpdateSelection();
+      rvForm1.addEventListener("change", rvSyncPicker);
+      rvForm2.addEventListener("change", rvSyncPicker);
+      $("rvAllLessons").addEventListener("click", function(){
+        rvLessonState.forEach(function(st){ st.toggle.checked = true; });
+        rvSyncPicker();
       });
-      rvLessonsNoneBtn.addEventListener("click", function(){
-        qsa("#rvLessons input[type=\"checkbox\"]").forEach(function(cb){ cb.checked = false; });
-        rvUpdateSelection();
+      $("rvNoLessons").addEventListener("click", function(){
+        rvLessonState.forEach(function(st){ st.toggle.checked = false; });
+        rvSyncPicker();
       });
-      rvForm1.addEventListener("change", rvUpdateSelection);
-      rvForm2.addEventListener("change", rvUpdateSelection);
-      rvCountAllBtn.addEventListener("click", function(){
-        var g = rvGradeSel.value;
-        rvEnabledLessons(g).forEach(function(L){
-          var cnt = rvLessonCounts(g, L.num);
-          [1, 2].forEach(function(f){
-            var inp = rvLessonInput(L.num, f);
-            if (inp && !inp.disabled) inp.value = String(f === 1 ? cnt.d1 : cnt.d2);
-          });
+      $("rvMaxCounts").addEventListener("click", function(){
+        rvLessonState.forEach(function(st){
+          st.in1.value = st.in1.max;
+          st.in2.value = st.in2.max;
         });
-        rvUpdateSelection();
+        rvSyncPicker();
       });
 
       function rvSrcBadge(g, act){
@@ -1698,21 +1584,26 @@
         var g = rvGradeSel.value;
         var bank = REVIEW_BANK[g];
         if (!bank || !bank.qs.length) return;
-        /* Mỗi bài, mỗi dạng đóng góp đúng số câu học sinh đã nhập cho
-           dạng đó (không gom chung rồi chia tự động); câu hỏi trong
-           từng bài được xáo trộn, rồi trộn chung lại theo dạng để bộ
-           ôn tập vẫn hiện khối Dạng 1 trước, khối Dạng 2 sau như trước. */
-        var sel = rvSelectedLessons();
-        var d1s = [], d2s = [];
-        rvEnabledLessons(g).forEach(function(L){
-          if (sel[L.num] !== true) return;
-          var p = rvLessonPools(g, L.num);
-          var n1 = rvLessonWanted(g, L.num, 1);
-          var n2 = rvLessonWanted(g, L.num, 2);
-          rvShuffle(p.d1).slice(0, n1).forEach(function(q){ d1s.push({ kind: 1, q: q }); });
-          rvShuffle(p.d2).slice(0, n2).forEach(function(gr){ d2s.push({ kind: 2, group: gr }); });
+        var sel = rvSelection();
+        if (sel.total === 0) return;
+        /* Bộ câu hỏi chỉ lấy từ các bài đang được tick trong bộ chọn, đúng
+           số câu đã nhập cho từng dạng của từng bài; câu của bài không tick
+           không đưa vào bộ. Thứ tự bộ giữ nguyên Dạng 1 → Dạng 2, trong
+           từng dạng câu hỏi được xáo trộn ngẫu nhiên. */
+        var d1sel = [], d2sel = [];
+        rvLessonState.forEach(function(st){
+          if (!st.toggle.checked) return;
+          if (sel.use1){
+            var n1 = rvInputVal(st.in1);
+            if (n1 > 0) d1sel = d1sel.concat(rvShuffle(st.d1.slice()).slice(0, n1));
+          }
+          if (sel.use2){
+            var n2 = rvInputVal(st.in2);
+            if (n2 > 0) d2sel = d2sel.concat(rvShuffle(st.d2.slice()).slice(0, n2));
+          }
         });
-        var seq = rvShuffle(d1s).concat(rvShuffle(d2s));
+        var seq = rvShuffle(d1sel).map(function(q){ return { kind: 1, q: q }; })
+          .concat(rvShuffle(d2sel).map(function(gr){ return { kind: 2, group: gr }; }));
         if (!seq.length) return;
         rvClearQuiz();
         var lastKind = 0;
@@ -1723,8 +1614,7 @@
           }
           var item;
           if (entry.kind === 1) item = rvBuildD1(g, entry.q, bank.acts[entry.q.a], idx + 1);
-          else if (entry.kind === 2) item = rvBuildD2(g, entry.group, bank.acts[entry.group.a], idx + 1);
-          else item = rvBuildD3(g, entry.q, bank.acts[entry.q.a], idx + 1);
+          else item = rvBuildD2(g, entry.group, bank.acts[entry.group.a], idx + 1);
           rvItems.push(item);
         });
         rvActions.style.display = "";
@@ -1740,7 +1630,7 @@
         var missing = rvItems.filter(function(it){ return it.kind !== 3 && !it.answered(); }).length;
         if (missing > 0){
           rvFeedback.className = "feedback show bad";
-          rvFeedback.innerHTML = "<b>Còn " + missing + " câu ở Dạng 1 / Dạng 2 chưa trả lời.</b> Em hãy trả lời đủ các câu trắc nghiệm và Đúng/Sai rồi nhấn Nộp bài ôn tập. (Câu tự luận ở Dạng 3, em viết được đến đâu cũng được — nộp xong trang hiện đáp án gợi ý để em tự chấm, mỗi câu tối đa 1 điểm.)";
+          rvFeedback.innerHTML = "<b>Còn " + missing + " câu ở Dạng 1 / Dạng 2 chưa trả lời.</b> Em hãy trả lời đủ các câu trắc nghiệm và Đúng/Sai rồi nhấn Nộp bài ôn tập.";
           rvFeedback.scrollIntoView({ block: "center" });
           return;
         }
@@ -1762,12 +1652,23 @@
         rvRetryBtn.style.display = "";
         rvFeedback.scrollIntoView({ block: "center" });
       });
-      rvBuildLessonPicker();
+      rvBuildPicker();
+      rvBankNoteText();
 
-      /* Quản lý (admin): làm mới cả 5 bảng Tổng kết sau mỗi lần bật/tắt bài. */
+      /* Quản lý (admin): đưa ngân hàng ôn tập + tên hoạt động ra
+         window.THOC_DATA cho script Quản lý ở cuối trang đọc, và hàm
+         làm mới cả 5 bảng Tổng kết sau mỗi lần bật/tắt bài. */
+      window.THOC_DATA = {
+        "6": { reviewBank: REVIEW_BANK["6"], names: NAMES },
+        "7": { reviewBank: REVIEW_BANK["7"], names: NAMES7 },
+        "8": { reviewBank: REVIEW_BANK["8"], names: NAMES8 },
+        "10": { reviewBank: REVIEW_BANK["10"], names: NAMES10 },
+        "11": { reviewBank: REVIEW_BANK["11"], names: NAMES11 }
+      };
       window.THOC_REFRESH_SUMMARIES = function(){
         updateSummary(); updateSummary7(); updateSummary8(); updateSummary10(); updateSummary11();
       };
+
       updateSummary();
       updateSummary7();
       updateSummary8();
@@ -1792,17 +1693,15 @@
         "panel-6":  ["sec-bai", "sec-bai5", "sec-bai6", "sec-bai7"],
         "panel-7":  ["sec-g7-bai4", "sec-g7-bai5", "sec-g7-bai6"],
         "panel-8":  ["sec-g8-bai12", "sec-g8-bai13", "sec-g8-bai14"],
-        "panel-9":  [],
         "panel-10": ["sec-g10-bai311", "sec-g10-bai412", "sec-g10-bai413", "sec-g10-bai414", "sec-g10-bai415"],
-        "panel-11": ["sec-g11-bai8", "sec-g11-bai9", "sec-g11-bai10", "sec-g11-bai11", "sec-g11-bai12"],
-        "panel-12": []
+        "panel-11": ["sec-g11-bai8", "sec-g11-bai9", "sec-g11-bai10", "sec-g11-bai11", "sec-g11-bai12"]
       };
-      var GRADES = ["6", "7", "8", "9", "10", "11", "12"];
+      var GRADES = ["6", "7", "8", "10", "11"];
 
       /* Tóm tắt từng bài — chỉ tóm tắt lại ý chính đã có trong bài gốc
          (hộp Kết luận và hộp GHI VÀO VỞ của chính bài đó). */
       var SUMMARIES = {};
-      ["6", "7", "8", "9", "10", "11", "12"].forEach(function (g) {
+      ["6", "7", "8", "10", "11"].forEach(function (g) {
         var s = window.THOC_DATA[g] && window.THOC_DATA[g].summaries;
         if (s) Object.keys(s).forEach(function (k) { SUMMARIES[k] = s[k]; });
       });
@@ -1819,11 +1718,7 @@
       sidebar.setAttribute("aria-label", "Menu lớp và bài học");
       sidebar.innerHTML =
         '<div class="side-block"><h3 class="side-h">Chọn lớp</h3><div class="side-grades" id="sideGrades"></div></div>' +
-        '<div class="side-block"><h3 class="side-h">Tính năng</h3><div class="side-modes" id="sideModes">' +
-        '<button type="button" class="side-mode-btn" data-mode="lessons" aria-current="true">Bài giảng</button>' +
-        '<button type="button" class="side-mode-btn" data-mode="review" aria-current="false">Ôn tập</button>' +
-        '</div></div>' +
-        '<div class="side-block" id="sideLessonsBlock"><h3 class="side-h" id="sideLessonsH">Bài học</h3><div class="side-lessons" id="sideLessons"></div></div>' +
+        '<div class="side-block"><h3 class="side-h" id="sideLessonsH">Bài học</h3><div class="side-lessons" id="sideLessons"></div></div>' +
         '<p class="side-tip">Bấm vào tên bài để mở bài đó trong khung bên cạnh. Học lần lượt từ bài đầu đến bài cuối của lớp; cuối mỗi bài có phần <b>Tóm tắt</b> trước khi làm luyện tập.</p>';
 
       var mainCol = document.createElement("div");
@@ -1839,25 +1734,8 @@
       layout.appendChild(sidebar);
       layout.appendChild(mainCol);
       mainCol.appendChild(frameBar);
-      /* Thanh chuyển tính năng trên điện thoại: nút Bài giảng / Ôn tập
-         nằm ngay trên khung bài học. Menu bên (chứa nút chuyển chế độ)
-         bị cuộn khuất trên màn hình nhỏ sau khi chọn lớp, nên học sinh
-         dùng điện thoại không thấy đường vào Ôn tập. Thanh này chỉ hiện
-         trên mobile (CSS), máy tính giữ nguyên menu bên. */
-      var modeBar = document.createElement("div");
-      modeBar.className = "mode-bar";
-      modeBar.innerHTML =
-        '<span class="mode-bar-label">Chọn tính năng:</span>' +
-        '<button type="button" class="mode-bar-btn" data-mode="lessons" aria-current="true">Bài giảng</button>' +
-        '<button type="button" class="mode-bar-btn" data-mode="review" aria-current="false">Ôn tập</button>';
-      mainCol.insertBefore(modeBar, frameBar);
       wrapEl.insertBefore(layout, firstPanel);
       qsa(".grade-panel").forEach(function(p){ mainCol.appendChild(p); });
-      /* Ôn tập cuối HK1 giờ là tính năng của menu chọn lớp (nằm trong
-         cột nội dung, hiện khi chọn "Ôn tập"), không còn nằm ở cuối
-         trang chủ nữa — phần ôn tập luôn theo đúng lớp đang chọn. */
-      var reviewBox = $("on-tap-hk1");
-      if (reviewBox) mainCol.appendChild(reviewBox);
 
       /* ---------- Gom các section thành frame theo từng bài ---------- */
       var LESSONS = {};   /* grade -> [{key, title, frame, tk}] */
@@ -2016,58 +1894,7 @@
       });
 
       /* ---------- Điều hướng: menu bên + frame bài ---------- */
-      /* ---------- Menu chọn lớp: 2 tính năng Bài giảng / Ôn tập ----------
-         "Bài giảng": cột nội dung hiện khung bài học của lớp đang chọn.
-         "Ôn tập": cột nội dung hiện phần ôn tập của lớp đó (khung bài
-         học và danh sách bài bên menu tạm ẩn); phần ôn tập luôn theo
-         đúng lớp đang chọn trong menu. Chế độ đang chọn được giữ nguyên
-         khi đổi lớp, nên học sinh có thể ôn từng lớp liên tiếp. */
       var sideGrades = $("sideGrades"), sideLessons = $("sideLessons"), sideLessonsH = $("sideLessonsH");
-      var sideModes = $("sideModes");
-      var mode = "lessons";
-      function syncReviewGrade(g){
-        var sel = $("rvGrade");
-        if (!sel || sel.value === g) return;
-        sel.value = g;
-        sel.dispatchEvent(new Event("change"));
-      }
-      function setMode(m){
-        if (m !== "lessons" && m !== "review") return;
-        mode = m;
-        syncModeButtons();
-        layout.classList.toggle("mode-review", m === "review");
-        if (m === "review"){
-          if (activeGrade) syncReviewGrade(activeGrade);
-          var rb = $("on-tap-hk1");
-          if (rb) rb.scrollIntoView({ block: "start" });
-        } else if (activeGrade){
-          showLesson(activeGrade, current[activeGrade] || (LESSONS[activeGrade][0] && LESSONS[activeGrade][0].key), false);
-          scrollToFrameTop();
-        }
-      }
-      /* Đồng bộ trạng thái hai bộ nút chuyển chế độ (menu bên + thanh
-         mobile): nút đang chọn (aria-current) và khóa nút Bài giảng
-         khi lớp đang chọn chỉ có ôn tập (không có bài giảng) để học
-         sinh không bấm nhầm sang màn hình trống. */
-      function syncModeButtons(){
-        var reviewOnly = !!(activeGrade && !(LESSONS[activeGrade] && LESSONS[activeGrade].length));
-        qsa(".side-mode-btn", sideModes).forEach(function(b){
-          b.setAttribute("aria-current", b.getAttribute("data-mode") === mode ? "true" : "false");
-          b.disabled = reviewOnly && b.getAttribute("data-mode") === "lessons";
-        });
-        if (modeBar){
-          qsa(".mode-bar-btn", modeBar).forEach(function(b){
-            b.setAttribute("aria-current", b.getAttribute("data-mode") === mode ? "true" : "false");
-            b.disabled = reviewOnly && b.getAttribute("data-mode") === "lessons";
-          });
-        }
-      }
-      qsa(".side-mode-btn", sideModes).forEach(function(b){
-        b.addEventListener("click", function(){ setMode(b.getAttribute("data-mode")); });
-      });
-      qsa(".mode-bar-btn", modeBar).forEach(function(b){
-        b.addEventListener("click", function(){ setMode(b.getAttribute("data-mode")); });
-      });
       var frameTitle = $("frameTitle"), prevBtn = $("prevLesson"), nextBtn = $("nextLesson");
       var activeGrade = null;
 
@@ -2101,8 +1928,8 @@
       }
 
       /* Quản lý (admin): các hàm hỗ trợ ẩn bài — dùng window.THOC_ADMIN
-         (định nghĩa trong assets/js/admin.js; nếu file đó chưa nạp thì
-         mọi bài đều hiện như bình thường). */
+         (định nghĩa trong script Quản lý ở cuối trang; nếu script đó
+         chưa nạp thì mọi bài đều hiện như bình thường). */
       function adminLessonHidden(g, key){
         return !!(window.THOC_ADMIN && window.THOC_ADMIN.isLessonHidden && window.THOC_ADMIN.isLessonHidden(g, key));
       }
@@ -2181,22 +2008,9 @@
       qsa(".grade-btn").forEach(function(btn){
         btn.addEventListener("click", function(){
           var g = btn.getAttribute("data-grade");
-          if (!LESSONS[g] || !LESSONS[g].length){
-            /* Lớp chỉ ôn tập (không có bài giảng): mở thẳng phần Ôn tập. */
-            activeGrade = g;
-            setMode("review");
-            return;
-          }
+          if (!LESSONS[g] || !LESSONS[g].length) return;
           buildSidebar(g);
-          if (mode === "review"){
-            activeGrade = g;
-            syncReviewGrade(g);
-            var rb = $("on-tap-hk1");
-            if (rb) rb.scrollIntoView({ block: "start" });
-          } else {
-            showLesson(g, current[g] || LESSONS[g][0].key, true);
-          }
-          syncModeButtons();
+          showLesson(g, current[g] || LESSONS[g][0].key, true);
         });
       });
 
@@ -2221,5 +2035,191 @@
         /* Cập nhật tiến độ trên menu bên sau mỗi thao tác nộp bài */
         setTimeout(refreshProgress, 250);
       });
+    })();
+    
+
+    /* ============================================================
+       SIDEBAR ĐIỀU HƯỚNG TOÀN TRANG KIỂU macOS
+       Chỉ là lớp điều hướng: bấm mục lớp = bấm đúng nút chọn lớp
+       sẵn có; bấm mục bài = bấm đúng nút bài ở menu bên sẵn có.
+       Không đụng tới nội dung, hoạt động, chấm điểm hay Ôn tập.
+       ============================================================ */
+    (function(){
+      "use strict";
+      function $(id){ return document.getElementById(id); }
+      function qsa(sel, root){ return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+      var wrap = document.querySelector(".wrap");
+      var side = $("appSide"), toggle = $("appSideToggle");
+      var gradesBox = $("appGrades"), lessonsBox = $("appLessons");
+      var lessonsBlock = $("appLessonsBlock"), lessonsH = $("appLessonsH");
+      var coming = $("comingPanel");
+      var sideLessons = $("sideLessons");
+      if (!wrap || !side || !gradesBox) return;
+
+      var GRADE_INFO = [
+        ["6", "4 bài giảng"], ["7", "3 bài giảng"], ["8", "3 bài giảng"],
+        ["9", "Sắp có"], ["10", "5 bài giảng"], ["11", "5 bài giảng"], ["12", "Sắp có"]
+      ];
+      var comingGrade = null;
+      var section = "lessons"; /* "lessons" | "review" */
+
+      function closeMenu(){
+        side.classList.remove("open");
+        if (toggle) toggle.setAttribute("aria-expanded", "false");
+      }
+      if (toggle){
+        toggle.addEventListener("click", function(){
+          var open = side.classList.toggle("open");
+          toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+      }
+
+      function exitComing(){
+        if (!comingGrade) return;
+        comingGrade = null;
+        wrap.classList.remove("coming-mode");
+        if (coming) coming.hidden = true;
+      }
+      function showComing(g){
+        comingGrade = g;
+        qsa(".grade-panel").forEach(function(p){ p.classList.remove("active"); });
+        qsa(".grade-btn").forEach(function(b){ b.setAttribute("aria-selected", "false"); });
+        $("classTitle").textContent = "Lớp " + g;
+        $("classSub").textContent = "Bài giảng của Lớp " + g + " sẽ được đưa vào theo thứ tự bài khi giáo viên hoàn thành.";
+        var t = $("comingTitle");
+        if (t) t.textContent = "Lớp " + g + " — sắp có bài giảng";
+        wrap.classList.add("in-class");
+        wrap.classList.add("coming-mode");
+        if (coming) coming.hidden = false;
+        lessonsBlock.hidden = true;
+        window.scrollTo(0, 0);
+      }
+
+      /* ---------- Mục lớp: dùng lại đúng nút chọn lớp sẵn có ---------- */
+      GRADE_INFO.forEach(function(pair){
+        var g = pair[0];
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "app-pill";
+        b.setAttribute("data-ag", g);
+        b.innerHTML = "Lớp " + g + "<small>" + pair[1] + "</small>";
+        b.addEventListener("click", function(){
+          closeMenu();
+          section = "lessons";
+          var gb = document.querySelector('.grade-btn[data-grade="' + g + '"]');
+          if (gb){ exitComing(); gb.click(); }
+          else showComing(g);
+          syncNav();
+        });
+        gradesBox.appendChild(b);
+      });
+      /* Chọn lớp thật hoặc bấm quay lại thì rời trạng thái "sắp có" */
+      qsa(".grade-btn").forEach(function(b){ b.addEventListener("click", exitComing); });
+      var backBtn = $("backBtn");
+      if (backBtn) backBtn.addEventListener("click", function(){ exitComing(); syncNav(); });
+
+      /* ---------- Mục chính ---------- */
+      $("navLessons").addEventListener("click", function(){
+        closeMenu();
+        section = "lessons";
+        if (wrap.classList.contains("in-class") && !comingGrade){
+          var fb = document.querySelector(".frame-bar");
+          if (fb) fb.scrollIntoView({ block: "start" });
+        } else if (comingGrade){
+          window.scrollTo(0, 0);
+        } else {
+          var gt = document.querySelector(".grade-tabs");
+          if (gt) gt.scrollIntoView({ block: "center" });
+        }
+        syncNav();
+      });
+      $("navReview").addEventListener("click", function(){
+        closeMenu();
+        exitComing();
+        if (wrap.classList.contains("in-class") && backBtn) backBtn.click();
+        section = "review";
+        setTimeout(function(){
+          var r = $("on-tap-hk1");
+          if (r) r.scrollIntoView({ block: "start" });
+        }, 60);
+        syncNav();
+      });
+
+      /* ---------- Mục bài: gương của menu bài bên trong lớp ---------- */
+      function syncLessons(){
+        if (!sideLessons) return;
+        var btns = qsa(".side-lesson-btn", sideLessons);
+        lessonsBox.innerHTML = "";
+        if (!btns.length || comingGrade){ lessonsBlock.hidden = true; return; }
+        lessonsBlock.hidden = false;
+        var h = $("sideLessonsH");
+        if (h) lessonsH.textContent = h.textContent;
+        btns.forEach(function(orig){
+          /* Quản lý (admin): nút bài đang tắt ở menu bên thì không
+             hiện ở thanh điều hướng này. */
+          if (orig.style.display === "none") return;
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "app-pill lesson" + (orig.classList.contains("tk") ? " tk" : "");
+          if (orig.getAttribute("aria-current") === "true") b.setAttribute("aria-current", "true");
+          var label = null;
+          for (var i = 0; i < orig.children.length; i++){
+            if (!orig.children[i].classList.contains("prog")){ label = orig.children[i]; break; }
+          }
+          var s = document.createElement("span");
+          s.textContent = label ? label.textContent : orig.textContent;
+          b.appendChild(s);
+          var prog = orig.querySelector(".prog");
+          if (prog && prog.textContent){
+            var c = document.createElement("span");
+            c.className = "prog";
+            c.textContent = prog.textContent;
+            b.appendChild(c);
+          }
+          b.addEventListener("click", function(){
+            closeMenu();
+            section = "lessons";
+            orig.click();
+            setTimeout(function(){ syncLessons(); syncNav(); }, 80);
+          });
+          lessonsBox.appendChild(b);
+        });
+      }
+      if (sideLessons && window.MutationObserver){
+        new MutationObserver(function(){ syncLessons(); })
+          .observe(sideLessons, { childList: true, subtree: true, attributes: true, characterData: true });
+      }
+
+      /* ---------- Highlight mục đang chọn ---------- */
+      function syncNav(){
+        var sel = document.querySelector('.grade-btn[aria-selected="true"]');
+        var g = comingGrade || (sel ? sel.getAttribute("data-grade") : null);
+        qsa(".app-pill[data-ag]", gradesBox).forEach(function(b){
+          if (b.getAttribute("data-ag") === g) b.setAttribute("aria-current", "true");
+          else b.removeAttribute("aria-current");
+        });
+        var nl = $("navLessons"), nr = $("navReview");
+        if (section === "review" && !wrap.classList.contains("in-class")){
+          nr.setAttribute("aria-current", "true");
+          nl.removeAttribute("aria-current");
+        } else if (wrap.classList.contains("in-class")){
+          nl.setAttribute("aria-current", "true");
+          nr.removeAttribute("aria-current");
+        } else {
+          nl.removeAttribute("aria-current");
+          nr.removeAttribute("aria-current");
+        }
+      }
+      if (window.MutationObserver){
+        new MutationObserver(function(){ syncNav(); })
+          .observe(wrap, { attributes: true, attributeFilter: ["class"] });
+      }
+      document.addEventListener("click", function(){
+        setTimeout(function(){ syncNav(); syncLessons(); }, 120);
+      });
+
+      syncNav();
+      syncLessons();
     })();
     

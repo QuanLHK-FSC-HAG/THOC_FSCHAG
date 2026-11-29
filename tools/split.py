@@ -388,8 +388,9 @@ def template_literal(html):
 # --------------------------------------------------------------------------
 # Ghép các file đích
 # --------------------------------------------------------------------------
-def build_app_js(big, small, score_repl, calls_region, review_span, sum_span):
-    """Ghép app.js: bootstrap nạp HTML bài học + script lớn + script nhỏ (đã sửa).
+def build_app_js(big, small, score_repl, calls_region, review_span, sum_span, extras=None):
+    """Ghép app.js: bootstrap nạp HTML bài học + script lớn + script nhỏ (đã sửa)
+    + các script phụ (trừ admin — admin tách riêng thành assets/js/admin.js).
     Thứ tự thay thế: từ vị trí muộn nhất về sớm nhất để các vị trí đã tính
     trên bản gốc không bị lệch khi chuỗi thay đổi độ dài."""
     # 1. REVIEW_BANK (vị trí muộn nhất) — thay bằng hợp nhất từ các module lớp
@@ -450,13 +451,18 @@ def build_app_js(big, small, score_repl, calls_region, review_span, sum_span):
         "  });\n"
         "})();\n\n"
     )
-    return bootstrap + big + "\n" + small
+    app = bootstrap + big + "\n" + small
+    for extra in (extras or []):
+        app += "\n" + extra
+    return app
 
 
-def build_index_html(html, panels, grade_chunks):
+def build_index_html(html, panels, grade_chunks, admin_js=False):
     """Ghép index.html: head gốc (style -> link css) + shell với panel rỗng + script tags.
     grade_chunks: {lớp: [tên file dữ liệu]} — lớp tách chunk có nhiều thẻ <script>
-    nạp nối tiếp theo đúng thứ tự, trước app.js."""
+    nạp nối tiếp theo đúng thứ tự, trước app.js. admin_js=True thì thêm thẻ
+    <script src="assets/js/admin.js"> SAU app.js (admin cần THOC_DATA và DOM
+    đã sẵn sàng, khớp thứ tự nạp của repo)."""
     head_m = re.search(r"<head[^>]*>(.*?)</head>", html, re.S)
     head = head_m.group(1)
     styles = re.findall(r"<style[^>]*>(.*?)</style>", head, re.S)
@@ -484,6 +490,8 @@ def build_index_html(html, panels, grade_chunks):
         '    <script src="data/grade%s/%s"></script>' % (g, fn)
         for g in GRADES for fn, _content in grade_chunks[g]
     ) + '\n    <script src="assets/js/app.js"></script>\n'
+    if admin_js:
+        scripts += '    <script src="assets/js/admin.js"></script>\n'
     index = (
         "<!doctype html>\n<html lang=\"vi\">\n  <head>"
         + head_new
@@ -738,9 +746,21 @@ def main():
     head_m = re.search(r"<head[^>]*>(.*?)</head>", html, re.S)
     body_m = re.search(r"<body[^>]*>(.*)</body>", html, re.S)
     scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
-    if len(scripts) != 2:
-        raise ValueError("Bản export phải có đúng 2 script, tìm thấy %d" % len(scripts))
+    if len(scripts) < 2:
+        raise ValueError("Bản export phải có ít nhất 2 script, tìm thấy %d" % len(scripts))
     big, small = scripts[0], scripts[1]
+    # Các script phụ sau 2 script gốc (thêm ngày 29/11/2026: sidebar macOS,
+    # admin). Script admin nhận diện bằng tiêu đề riêng, tách thành file
+    # assets/js/admin.js nạp sau app.js; script phụ còn lại nối vào app.js.
+    extras = []
+    admin_script = None
+    for s in scripts[2:]:
+        if "THOC_FSCHAG — Quản lý (admin)" in s and "ADMIN_PASS_HASH" in s:
+            if admin_script is not None:
+                raise ValueError("Tìm thấy 2 script admin trong bản export")
+            admin_script = s
+        else:
+            extras.append(s)
     body = body_m.group(1)
 
     # 1. Panel từng lớp
@@ -763,8 +783,10 @@ def main():
             g, inner, tables[g], acts_by_grade[g],
             review_by_grade[g], sum_by_grade[g],
         )
-    index_html, styles = build_index_html(html, panels, chunks_by_grade)
-    app_js = build_app_js(big, small, score_repl, calls_region, review_span, sum_span)
+    index_html, styles = build_index_html(html, panels, chunks_by_grade,
+                                          admin_js=admin_script is not None)
+    app_js = build_app_js(big, small, score_repl, calls_region, review_span,
+                          sum_span, extras=extras)
 
     os.makedirs(os.path.join(out_dir, "assets", "css"), exist_ok=True)
     os.makedirs(os.path.join(out_dir, "assets", "js"), exist_ok=True)
@@ -782,6 +804,9 @@ def main():
             f.write("\n")
     with open(os.path.join(out_dir, "assets", "js", "app.js"), "w", encoding="utf-8") as f:
         f.write(app_js)
+    if admin_script is not None:
+        with open(os.path.join(out_dir, "assets", "js", "admin.js"), "w", encoding="utf-8") as f:
+            f.write(admin_script)
     for g in GRADES:
         for fname, content in chunks_by_grade[g]:
             with open(os.path.join(out_dir, "data", "grade" + g, fname),
