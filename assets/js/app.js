@@ -1002,6 +1002,11 @@
         if (window.THOC_DATA[g] && window.THOC_DATA[g].reviewBank)
           REVIEW_BANK[g] = window.THOC_DATA[g].reviewBank;
       });
+      var HK1_BANK = {};
+      ["6", "7", "8", "10", "11"].forEach(function (g) {
+        if (window.THOC_HK1 && window.THOC_HK1[g])
+          HK1_BANK[g] = window.THOC_HK1[g];
+      });
 
       var rvGradeSel = $("rvGrade");
       var rvBankNote = $("rvBankNote");
@@ -1018,6 +1023,7 @@
       var rvStartBtn = $("rvStart");
       var rvLessonState = [];
       var rvItems = [];
+      var rvMode = "review";
       var rvDone = false;
       var rvAutoScore = 0, rvAutoMax = 0, rvD1Ok = 0, rvD1N = 0, rvD2Ok = 0, rvD2N = 0, rvD3N = 0, rvSubmitted = false;
 
@@ -1141,10 +1147,22 @@
       function rvBankNoteText(){
         var g = rvGradeSel.value;
         var bank = REVIEW_BANK[g];
+        var hk1 = HK1_BANK[g];
+        var scopeEl = $("rvHk1Scope");
+        if (scopeEl) scopeEl.textContent = (hk1 && hk1.scope) ? ("Giới hạn ôn tập: " + hk1.scope) : "";
         if (!bank){ rvBankNote.textContent = ""; return; }
         var n = 0, m = 0;
         rvLessonPools(g).forEach(function(s){ n += s.d1.length; m += s.d2.length; });
         rvBankNote.textContent = "Ngân hàng Lớp " + g + " gồm " + n + " câu trắc nghiệm (Dạng 1) và " + m + " câu Đúng/Sai (Dạng 2).";
+        if (hk1 && hk1.qs){
+          var h1 = 0, h2 = {}, h3 = 0;
+          hk1.qs.forEach(function(q){
+            if (q.t === "single") h1++;
+            else if (q.t === "tf") h2[q.a] = true;
+            else if (q.t === "text") h3++;
+          });
+          rvBankNote.textContent += " Đề cương cuối HK1 lớp " + g + ": " + h1 + " câu Dạng 1, " + Object.keys(h2).length + " câu Dạng 2, " + h3 + " câu Dạng 3 — bấm \"Làm đề kiểm tra cuối HK1\" để làm một đề ngẫu nhiên (12 + 4 + 3).";
+        }
       }
 
       /* ---------- Bộ chọn bài–câu: mỗi bài đang bật một dòng ---------- */
@@ -1581,6 +1599,7 @@
       }
 
       function rvStart(){
+        rvMode = "review";
         var g = rvGradeSel.value;
         var bank = REVIEW_BANK[g];
         if (!bank || !bank.qs.length) return;
@@ -1623,8 +1642,55 @@
         rvQuizBox.scrollIntoView({ block: "start" });
       }
 
+      /* ----- Kiểm tra cuối HK1: 1 đề ngẫu nhiên từ đề cương cuối HK1 -----
+         12 câu Dạng 1 + 4 câu Dạng 2 + 3 câu Dạng 3 = tối đa 10 điểm
+         (12×0,25 + 4×1 + 3×1). Tái dùng toàn bộ máy chấm hiện có
+         (rvBuildD1/rvBuildD2/rvBuildD3, nút Nộp, tự chấm Dạng 3). */
+      function rvStartHk1(){
+        var g = rvGradeSel.value;
+        var bank = HK1_BANK[g];
+        if (!bank || !bank.qs || !bank.qs.length) return;
+        var d1 = bank.qs.filter(function(q){ return q.t === "single"; });
+        var d2ByAct = {}, d2Order = [];
+        bank.qs.forEach(function(q){
+          if (q.t !== "tf") return;
+          if (!d2ByAct[q.a]){ d2ByAct[q.a] = []; d2Order.push(q.a); }
+          d2ByAct[q.a].push(q);
+        });
+        var d2 = d2Order.map(function(a){ return { a: a, items: d2ByAct[a] }; });
+        var d3 = bank.qs.filter(function(q){ return q.t === "text"; });
+        var d1sel = rvShuffle(d1.slice()).slice(0, 12);
+        var d2sel = rvShuffle(d2.slice()).slice(0, 4);
+        var d3sel = rvShuffle(d3.slice()).slice(0, 3);
+        if (d1sel.length < 12 || d2sel.length < 4 || d3sel.length < 3) return;
+        var seq = d1sel.map(function(q){ return { kind: 1, q: q }; })
+          .concat(d2sel.map(function(gr){ return { kind: 2, group: gr }; }))
+          .concat(d3sel.map(function(q){ return { kind: 3, q: q }; }));
+        rvMode = "hk1";
+        rvClearQuiz();
+        var lastKind = 0;
+        seq.forEach(function(entry, idx){
+          if (entry.kind !== lastKind){
+            rvQuizBox.appendChild(rvFormHead(entry.kind));
+            lastKind = entry.kind;
+          }
+          var item;
+          if (entry.kind === 1) item = rvBuildD1(g, entry.q, bank.acts[entry.q.a], idx + 1);
+          else if (entry.kind === 2) item = rvBuildD2(g, entry.group, bank.acts[entry.group.a], idx + 1);
+          else item = rvBuildD3(g, entry.q, bank.acts[entry.q.a], idx + 1);
+          rvItems.push(item);
+        });
+        rvActions.style.display = "";
+        rvSubmitBtn.style.display = "";
+        rvRetryBtn.style.display = "none";
+        rvQuizBox.scrollIntoView({ block: "start" });
+      }
+
       $("rvStart").addEventListener("click", rvStart);
-      rvRetryBtn.addEventListener("click", rvStart);
+      rvRetryBtn.addEventListener("click", function(){
+        if (rvMode === "hk1") rvStartHk1(); else rvStart();
+      });
+      $("rvHk1Start").addEventListener("click", rvStartHk1);
       rvSubmitBtn.addEventListener("click", function(){
         if (rvDone || rvItems.length === 0) return;
         var missing = rvItems.filter(function(it){ return it.kind !== 3 && !it.answered(); }).length;
