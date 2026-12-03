@@ -1024,6 +1024,10 @@
       var rvLessonState = [];
       var rvItems = [];
       var rvMode = "review";
+      /* Đồng hồ đếm ngược 45 phút cho đề kiểm tra cuối HK1 (chỉ chạy ở
+         chế độ HK1; hết giờ thì tự nộp bài). */
+      var RV_HK1_SECONDS = 45 * 60;
+      var rvHk1TimerId = null, rvHk1Left = 0, rvHk1TimedOut = false, rvForceSubmit = false;
       var rvDone = false;
       var rvAutoScore = 0, rvAutoMax = 0, rvD1Ok = 0, rvD1N = 0, rvD2Ok = 0, rvD2N = 0, rvD3N = 0, rvSubmitted = false;
 
@@ -1046,6 +1050,9 @@
         var allGraded = selfGraded === rvD3N;
         rvFeedback.className = "feedback show " + (allGraded && total === totalMax ? "good" : "bad");
         rvFeedback.innerHTML = "<b>Kết quả lần ôn tập này: em đạt " + fmt(total) + "/" + fmt(totalMax) + " điểm</b> (" + detail + "). Đáp án đúng, đáp án gợi ý và giải thích của từng câu đã hiện ngay bên dưới mỗi câu." + (rvD3N && !allGraded ? " Em hãy tự chấm nốt các câu tự luận theo đáp án gợi ý để tổng điểm được đầy đủ nhé." : "") + " Điểm ôn tập theo phổ điểm thực tế này chỉ dùng cho lần làm này và không cộng vào điểm các bài học.";
+        if (rvHk1TimedOut && rvMode === "hk1"){
+          rvFeedback.innerHTML = "<b>Đã hết thời gian 45 phút — bài đã tự nộp.</b> " + rvFeedback.innerHTML;
+        }
         var pct = totalMax > 0 ? Math.round(total / totalMax * 100) : 100;
         rvComment.className = "rv-comment show";
         rvComment.innerHTML = "<b>Nhận xét dành cho em</b>" + (rvD3N && rvAutoMax === 0
@@ -1267,6 +1274,10 @@
       }
 
       function rvClearQuiz(){
+        rvHk1StopTimer();
+        rvHk1TimedOut = false;
+        var hk1t = $("rvHk1Timer");
+        if (hk1t) hk1t.style.display = "none";
         rvItems = [];
         rvDone = false;
         rvSubmitted = false;
@@ -1642,6 +1653,41 @@
         rvQuizBox.scrollIntoView({ block: "start" });
       }
 
+      /* ----- Đồng hồ đếm ngược 45 phút cho đề kiểm tra cuối HK1 ----- */
+      function rvHk1ShowClock(){
+        var c = $("rvHk1Clock"), t = $("rvHk1Timer");
+        if (!c || !t) return;
+        var s = Math.max(0, rvHk1Left);
+        var m = Math.floor(s / 60), r = s % 60;
+        c.textContent = (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r;
+        t.classList.toggle("warn", s > 0 && s <= 5 * 60);
+        t.classList.toggle("done", s <= 0);
+      }
+      function rvHk1StopTimer(){
+        if (rvHk1TimerId !== null){ clearInterval(rvHk1TimerId); rvHk1TimerId = null; }
+      }
+      function rvHk1StartTimer(){
+        rvHk1StopTimer();
+        rvHk1Left = RV_HK1_SECONDS;
+        rvHk1TimedOut = false;
+        var t = $("rvHk1Timer");
+        if (t) t.style.display = "";
+        rvHk1ShowClock();
+        rvHk1TimerId = setInterval(function(){
+          rvHk1Left -= 1;
+          rvHk1ShowClock();
+          if (rvHk1Left <= 0) rvHk1Timeout();
+        }, 1000);
+      }
+      function rvHk1Timeout(){
+        rvHk1StopTimer();
+        rvHk1TimedOut = true;
+        rvHk1ShowClock();
+        rvForceSubmit = true;
+        rvSubmitBtn.click();
+        rvForceSubmit = false;
+      }
+
       /* ----- Kiểm tra cuối HK1: 1 đề ngẫu nhiên từ đề cương cuối HK1 -----
          12 câu Dạng 1 + 4 câu Dạng 2 + 3 câu Dạng 3 = tối đa 10 điểm
          (12×0,25 + 4×1 + 3×1). Tái dùng toàn bộ máy chấm hiện có
@@ -1684,6 +1730,7 @@
         rvSubmitBtn.style.display = "";
         rvRetryBtn.style.display = "none";
         rvQuizBox.scrollIntoView({ block: "start" });
+        rvHk1StartTimer();
       }
 
       $("rvStart").addEventListener("click", rvStart);
@@ -1694,12 +1741,13 @@
       rvSubmitBtn.addEventListener("click", function(){
         if (rvDone || rvItems.length === 0) return;
         var missing = rvItems.filter(function(it){ return it.kind !== 3 && !it.answered(); }).length;
-        if (missing > 0){
+        if (missing > 0 && !rvForceSubmit){
           rvFeedback.className = "feedback show bad";
           rvFeedback.innerHTML = "<b>Còn " + missing + " câu ở Dạng 1 / Dạng 2 chưa trả lời.</b> Em hãy trả lời đủ các câu trắc nghiệm và Đúng/Sai rồi nhấn Nộp bài ôn tập.";
           rvFeedback.scrollIntoView({ block: "center" });
           return;
         }
+        rvHk1StopTimer();
         rvDone = true;
         rvAutoScore = 0; rvAutoMax = 0; rvD1Ok = 0; rvD1N = 0; rvD2Ok = 0; rvD2N = 0; rvD3N = 0;
         rvItems.forEach(function(it){

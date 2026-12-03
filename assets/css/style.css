@@ -371,6 +371,10 @@
       .rv-form-head:first-child{margin-top:12px}
       .rv-form-head h4{margin:0;font-size:16.5px;font-weight:800;color:var(--blue)}
       .rv-form-head p{margin:3px 0 0;font-size:13.5px;color:var(--ink-2)}
+      .rv-timer{position:sticky;top:8px;z-index:5;margin:14px 0 0;padding:10px 14px;border-radius:14px;background:var(--blue);color:#fff;font-weight:700;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+      .rv-timer b{font-size:20px;letter-spacing:.06em}
+      .rv-timer.warn{background:var(--orange)}
+      .rv-timer.done{background:#6b7280}
       .rv-stem{background:var(--blue-soft);border-radius:14px;padding:12px 14px;margin:8px 0 12px;font-size:15.5px}
       .rv-stem-label{display:block;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--blue);margin-bottom:4px}
       .rv-sub-score{display:none;font-weight:700;color:var(--blue);margin:12px 0 0;font-size:15px}
